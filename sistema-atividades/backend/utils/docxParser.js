@@ -2,8 +2,12 @@ const mammoth = require('mammoth');
 const fs = require('fs').promises;
 const path = require('path');
 const { pdf: pdfParse } = require('pdf-parse');
-const sizeOf = require('image-size');
+const imageSizeLib = require('image-size');
+const sizeOf = imageSizeLib.default || imageSizeLib;
 const Tesseract = require('tesseract.js');
+
+// ===== VERSÃO ATUALIZADA - TIMESTAMP: 2025-11-18 =====
+console.log('✅ docxParser.js CARREGADO COM SUCESSO - VERSÃO MAIS RECENTE');
 
 async function parseDocx(filePath) {
   try {
@@ -14,72 +18,106 @@ async function parseDocx(filePath) {
 
     // Processar conforme tipo de arquivo
     if (ext === '.docx' || ext === '.doc') {
+      console.log('\n⚡⚡⚡ INICIANDO CONVERSÃO DO DOCX COM MAMMOTH ⚡⚡⚡\n');
+
       // Processar Word com opções avançadas para preservar formatação e imagens
       const htmlResult = await mammoth.convertToHtml({
         path: filePath,
         convertImage: mammoth.images.imgElement(function(image) {
           return image.read("base64").then(function(imageBuffer) {
+            console.log('\n🔥 INÍCIO DO PROCESSAMENTO DE IMAGEM 🔥');
+
             const attributes = {
               src: "data:" + image.contentType + ";base64," + imageBuffer
             };
 
             try {
-              console.log('\n=== IMAGEM PROCESSADA ===');
+              console.log('=== IMAGEM PROCESSADA ===');
 
-              // IMPORTANTE: O Mammoth fornece as dimensões da imagem conforme ela aparece no Word
-              // através do objeto contentType. Vamos verificar se há informações de dimensão.
+              // Obter dimensões originais da imagem para análise
+              const buffer = Buffer.from(imageBuffer, 'base64');
+              const originalDimensions = sizeOf(buffer);
 
-              // Tentar obter dimensões do documento Word (EMUs - English Metric Units)
-              // 1 EMU = 1/914400 polegadas, 1 polegada = 96 pixels
-              // Então: pixels = EMUs / 9525
+              console.log('Objeto image do Mammoth:', JSON.stringify({
+                width: image.width,
+                height: image.height,
+                contentType: image.contentType,
+                altText: image.altText
+              }, null, 2));
+              console.log('Dimensões originais da imagem (arquivo):', originalDimensions);
 
-              let finalWidth = 180; // Largura padrão menor (180px em vez de 250px)
+              let finalWidth = null;
               let finalHeight = null;
 
-              // Se o Mammoth fornecer dimensões da imagem no documento, usar essas
+              // REGRA 1: Usar dimensões do Word quando disponíveis (EMUs)
               if (image.width && image.height) {
+                console.log(`\n📏 EMUs do Word: width=${image.width}, height=${image.height}`);
+
                 // Converter EMUs para pixels
+                // 1 EMU = 1/914400 polegadas, 1 polegada = 96 pixels
+                // Fórmula: pixels = EMUs / 9525
                 finalWidth = Math.round(image.width / 9525);
                 finalHeight = Math.round(image.height / 9525);
-                console.log(`Dimensões do documento Word: ${finalWidth}x${finalHeight}px`);
+                console.log(`✓ Conversão EMU→PX: ${finalWidth}x${finalHeight}px`);
               } else {
-                // Fallback: usar dimensões da imagem mas com limite menor
-                const buffer = Buffer.from(imageBuffer, 'base64');
-                const dimensions = sizeOf(buffer);
-                console.log('Dimensões originais da imagem:', dimensions);
-
-                let imgWidth = dimensions.width;
-                let imgHeight = dimensions.height;
-
-                // Redimensionar para largura máxima de 180px
-                const maxWidth = 180;
-                if (imgWidth > maxWidth) {
-                  const ratio = maxWidth / imgWidth;
-                  finalWidth = maxWidth;
-                  finalHeight = Math.round(imgHeight * ratio);
-                } else {
-                  finalWidth = imgWidth;
-                  finalHeight = imgHeight;
-                }
-                console.log(`Dimensões ajustadas: ${finalWidth}x${finalHeight}px`);
+                // REGRA 2: Se Mammoth não retornar dimensões, usar as originais da imagem
+                console.log('\n⚠️ Mammoth NÃO retornou width/height - usando dimensões originais da imagem');
+                finalWidth = originalDimensions.width;
+                finalHeight = originalDimensions.height;
+                console.log(`✓ Usando dimensões originais: ${finalWidth}x${finalHeight}px`);
               }
 
-              // Definir width e height para controlar o tamanho
-              attributes.width = String(finalWidth);
+              // Definir width e height nos atributos
+              if (finalWidth) {
+                attributes.width = String(finalWidth);
+              }
               if (finalHeight) {
                 attributes.height = String(finalHeight);
               }
 
-              // Adicionar classe para identificar imagens de conteúdo
-              attributes.class = 'content-image';
+              // REGRA 3: Determinar posicionamento baseado no tamanho
+              // Largura típica de documento Word: ~600-700px (A4 com margens)
+              // Imagens > 400px de largura = consideradas "grandes" e centralizadas
+              // Imagens <= 400px = podem ser alinhadas à direita ou esquerda
 
-              console.log('Atributos finais aplicados:', attributes);
+              const PAGE_WIDTH_THRESHOLD = 400; // pixels
+              const isLargeImage = finalWidth > PAGE_WIDTH_THRESHOLD;
+
+              let imageStyle = '';
+              let alignment = 'center'; // padrão
+
+              if (isLargeImage) {
+                // Imagem grande: centralizar
+                alignment = 'center';
+                imageStyle = `width: ${finalWidth}px; height: ${finalHeight}px; display: block; margin: 0 auto; max-width: 100%;`;
+                console.log(`\n📐 Imagem GRANDE (${finalWidth}px) - Centralizando`);
+              } else {
+                // Imagem pequena/média: manter flutuante à direita (padrão Word)
+                // NOTA: Se precisar detectar alinhamento específico, será necessário
+                // analisar o contexto do parágrafo no XML do documento
+                alignment = 'right';
+                imageStyle = `width: ${finalWidth}px; height: ${finalHeight}px; display: inline-block; float: right; margin: 0 0 10px 10px; max-width: 100%;`;
+                console.log(`\n📐 Imagem PEQUENA/MÉDIA (${finalWidth}px) - Alinhando à direita`);
+              }
+
+              // Adicionar classe e style
+              attributes.class = 'content-image';
+              attributes.style = imageStyle;
+              attributes['data-alignment'] = alignment;
+              attributes['data-original-width'] = String(originalDimensions.width);
+              attributes['data-original-height'] = String(originalDimensions.height);
+
+              console.log('\n✅ Atributos finais aplicados:');
+              console.log('  - Largura:', finalWidth + 'px');
+              console.log('  - Altura:', finalHeight + 'px');
+              console.log('  - Alinhamento:', alignment);
+              console.log('  - Style:', imageStyle);
               console.log('=== FIM ===\n');
 
             } catch (error) {
-              console.error('Erro ao processar imagem:', error.message);
-              // Se falhar, definir largura padrão menor
-              attributes.width = '180';
+              console.error('❌ Erro ao processar imagem:', error.message);
+              console.error(error.stack);
+              // Se falhar, manter imagem sem forçar tamanho
               attributes.class = 'content-image';
             }
 
@@ -103,16 +141,97 @@ async function parseDocx(filePath) {
       text = rawResult.value;
       htmlContent = htmlResult.value;
 
-      console.log('HTML convertido, preservando dimensões originais das imagens');
+      console.log('HTML convertido, preservando formatação');
       console.log('Tags <strong> encontradas:', (htmlContent.match(/<strong>/g) || []).length);
       console.log('Tags <b> encontradas:', (htmlContent.match(/<b>/g) || []).length);
       console.log('Imagens encontradas:', (htmlContent.match(/<img/g) || []).length);
+      console.log('Tabelas encontradas:', (htmlContent.match(/<table/g) || []).length);
 
       // Log das tags img para verificar se width/height estão presentes
       const imgTags = htmlContent.match(/<img[^>]+>/g) || [];
-      console.log('\n=== TAGS IMG NO HTML GERADO ===');
+      console.log('\n=== TAGS IMG NO HTML GERADO (ANTES DO PÓS-PROCESSAMENTO) ===');
       imgTags.forEach((tag, index) => {
         console.log(`Imagem ${index + 1}:`, tag.substring(0, 200));
+      });
+      console.log('=== FIM TAGS IMG ===\n');
+
+      // ========== PÓS-PROCESSAMENTO DAS IMAGENS ==========
+      // ESTRATÉGIA DEFINITIVA: Extrair dimensões reais das imagens e aplicar estilos baseados nisso
+      console.log('\n🔧 INICIANDO PÓS-PROCESSAMENTO DE IMAGENS NO HTML...\n');
+
+      // Primeiro, extrair TODAS as imagens e suas dimensões
+      const imageMatches = [...htmlContent.matchAll(/<img([^>]*)>/g)];
+      const imageData = [];
+
+      for (const match of imageMatches) {
+        const imgTag = match[0];
+        const attributes = match[1];
+        const srcMatch = attributes.match(/src="([^"]*)"/);
+
+        if (srcMatch) {
+          const src = srcMatch[1];
+
+          // Se for base64, extrair as dimensões
+          if (src.startsWith('data:image/')) {
+            try {
+              const base64Match = src.match(/base64,(.+)/);
+              if (base64Match) {
+                const buffer = Buffer.from(base64Match[1], 'base64');
+                const dimensions = sizeOf(buffer);
+
+                imageData.push({
+                  original: imgTag,
+                  attributes,
+                  width: dimensions.width,
+                  height: dimensions.height
+                });
+
+                console.log(`📏 Imagem detectada: ${dimensions.width}x${dimensions.height}px`);
+              }
+            } catch (error) {
+              console.error('❌ Erro ao processar dimensões:', error.message);
+              imageData.push({
+                original: imgTag,
+                attributes,
+                width: null,
+                height: null
+              });
+            }
+          }
+        }
+      }
+
+      // Agora processar cada imagem com suas dimensões reais
+      let processedHtml = htmlContent;
+      imageData.forEach((img, index) => {
+        if (img.width && img.height) {
+          let imageStyle = '';
+
+          // Reduz para 40% do tamanho original, com máximo de 300px para não sair do container
+          let displayWidth = Math.min(Math.round(img.width * 0.4), 300);
+
+          // Imagens muito pequenas (< 250px) mantém tamanho reduzido proporcional
+          if (img.width < 250) {
+            displayWidth = Math.min(img.width, 150);
+          }
+
+          // Imagens flutuam à direita com texto ao redor, com max-width para conter no espaço
+          imageStyle = `max-width: ${displayWidth}px; max-width: 100%; width: auto; height: auto; float: right; margin: 5px 0 10px 15px; clear: right;`;
+          console.log(`✓ Imagem ${index + 1} (original: ${img.width}x${img.height}px) - Float right com max-width ${displayWidth}px`);
+
+          const newImgTag = `<img${img.attributes} style="${imageStyle}" class="content-image">`;
+          processedHtml = processedHtml.replace(img.original, newImgTag);
+        }
+      });
+
+      htmlContent = processedHtml;
+      console.log('\n✅ PÓS-PROCESSAMENTO DE IMAGENS CONCLUÍDO\n');
+
+      // Log das tags img APÓS o pós-processamento
+      const processedImgTags = htmlContent.match(/<img[^>]+>/g) || [];
+      console.log('\n=== TAGS IMG APÓS PÓS-PROCESSAMENTO ===');
+      processedImgTags.forEach((tag, index) => {
+        console.log(`Imagem ${index + 1}:`, tag.substring(0, 300));
       });
       console.log('=== FIM TAGS IMG ===\n');
 
@@ -242,7 +361,7 @@ async function extractMetadata(text, htmlContent = '') {
 async function extractSectionsByOrder(text, htmlContent = '') {
   const sections = {};
 
-  console.log('\n=== INICIANDO EXTRAÇÃO DE SEÇÕES POR TABELAS (DOCX) ===');
+  console.log('\n=== INICIANDO EXTRAÇÃO DE SEÇÕES (DOCX) ===');
   console.log('Tamanho do texto:', text.length);
   console.log('Tamanho do HTML:', htmlContent.length);
   console.log('Preview do texto:', text.substring(0, 500));
@@ -254,13 +373,30 @@ async function extractSectionsByOrder(text, htmlContent = '') {
     return sections;
   }
 
-  // ESTRATÉGIA 1: Tentar detectar seções por títulos HTML (h1, h2, h3)
-  console.log('\n>>> ESTRATÉGIA 1: Tentando detectar por títulos HTML (h1, h2, h3)...');
+  // Nota: arquivo_completo será criado DEPOIS, concatenando apenas o conteúdo das seções extraídas
+  // Isso garante que não terá AGENDAS, informações do curso, etc.
+
+  // ESTRATÉGIA 1: Tentar detectar seções por títulos HTML (h1, h2, h3) OU <strong>
+  console.log('>>> ESTRATÉGIA 1: Tentando detectar por títulos HTML (h1, h2, h3) ou <strong>...');
   const headingSections = extractSectionsByHeadings(htmlContent);
 
   if (Object.keys(headingSections).length > 0) {
     console.log(`✓ Estratégia 1 BEM-SUCEDIDA: ${Object.keys(headingSections).length} seções encontradas por títulos`);
-    return headingSections;
+    // Adicionar seções encontradas
+    Object.assign(sections, headingSections);
+
+    // Criar arquivo_completo concatenando APENAS o conteúdo das seções extraídas (sem AGENDAS, info do curso, etc)
+    const allSectionsContent = Object.keys(headingSections)
+      .map(key => {
+        const title = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        return `<p><strong>${title}</strong></p>\n${headingSections[key]}`;
+      })
+      .join('\n\n');
+
+    sections['arquivo_completo'] = allSectionsContent;
+    console.log('✓ Sessão "arquivo_completo" criada com conteúdo das seções extraídas (sem AGENDAS/info do curso)\n');
+
+    return sections;
   }
   console.log('✗ Estratégia 1 falhou - nenhum título encontrado\n');
 
@@ -270,16 +406,30 @@ async function extractSectionsByOrder(text, htmlContent = '') {
 
   if (Object.keys(tableSections).length > 0) {
     console.log(`✓ Estratégia 2 BEM-SUCEDIDA: ${Object.keys(tableSections).length} seções encontradas por tabelas`);
-    return tableSections;
+    // Adicionar seções encontradas
+    Object.assign(sections, tableSections);
+
+    // Criar arquivo_completo concatenando APENAS o conteúdo das seções extraídas (sem AGENDAS, info do curso, etc)
+    const allSectionsContent = Object.keys(tableSections)
+      .map(key => {
+        const title = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        return `<p><strong>${title}</strong></p>\n${tableSections[key]}`;
+      })
+      .join('\n\n');
+
+    sections['arquivo_completo'] = allSectionsContent;
+    console.log('✓ Sessão "arquivo_completo" criada com conteúdo das seções extraídas (sem AGENDAS/info do curso)\n');
+
+    return sections;
   }
   console.log('✗ Estratégia 2 falhou - nenhuma tabela encontrada\n');
 
-  // FALLBACK: Retornar conteúdo completo
-  console.log('⚠️  Nenhuma estratégia funcionou - retornando conteúdo completo');
-  console.log('💡 Dica: Para melhor detecção, use tabelas com imagens acima delas OU estilos "Título 1/2/3" do Word');
+  // FALLBACK: Se nenhuma estratégia funcionou, não criar arquivo_completo
+  console.log('⚠️  Nenhuma estratégia de divisão funcionou - nenhuma seção extraída');
+  console.log('💡 Dica: Use estilos "Título 1/2/3" do Word OU títulos em <strong>');
   console.log('=== FIM DA EXTRAÇÃO ===\n');
 
-  sections['conteudo_completo'] = htmlContent;
+  // Retornar vazio (sem arquivo_completo, pois não há seções)
   return sections;
 }
 
@@ -586,7 +736,7 @@ function extractKnownSections(text, htmlContent = '') {
   return sections;
 }
 
-// NOVA ESTRATÉGIA 1: Detectar seções por tags de título HTML (h1, h2, h3)
+// NOVA ESTRATÉGIA 1: Detectar seções por tags de título HTML (h1, h2, h3) OU <strong>
 function extractSectionsByHeadings(htmlContent) {
   const sections = {};
 
@@ -595,7 +745,7 @@ function extractSectionsByHeadings(htmlContent) {
     return sections;
   }
 
-  console.log('\n>>> ESTRATÉGIA 1: Detectando seções por tags HTML de títulos (h1, h2, h3)...');
+  console.log('\n>>> Detectando seções por títulos HTML (h1, h2, h3) ou <strong>...');
 
   // Procurar por tags h1, h2, h3 que indicam títulos
   const headingPattern = /<(h[123])[^>]*>(.*?)<\/\1>/gi;
@@ -619,24 +769,83 @@ function extractSectionsByHeadings(htmlContent) {
     }
   }
 
+  // Se não encontrou h1/h2/h3, tentar procurar por <strong>
   if (headings.length === 0) {
-    console.log('  ✗ Nenhum título HTML encontrado');
+    console.log('  ✗ Nenhum h1/h2/h3 encontrado, tentando <strong>...');
+
+    // Padrão para capturar <p><strong>TEXTO</strong></p> ou <strong>TEXTO</strong>
+    const strongPattern = /<p[^>]*>\s*<strong[^>]*>(.*?)<\/strong>\s*<\/p>|<strong[^>]*>(.*?)<\/strong>/gi;
+
+    // Lista de nomes de seções conhecidas
+    const knownSections = [
+      'Momento de Reflexão', 'momento de reflexão', 'MOMENTO DE REFLEXÃO',
+      'Por que aprender', 'por que aprender', 'POR QUE APRENDER', 'Por que Aprender', 'Por que aprender?', 'POR QUE APRENDER?',
+      'Para começar o Assunto', 'para começar o assunto', 'PARA COMEÇAR O ASSUNTO', 'Para Começar o Assunto',
+      'Mergulhando no Tema', 'mergulhando no tema', 'MERGULHANDO NO TEMA',
+      'Ampliando Horizontes', 'ampliando horizontes', 'AMPLIANDO HORIZONTES', 'Ampliando os Horizontes',
+      'Resumindo o Estudo', 'resumindo o estudo', 'RESUMINDO O ESTUDO',
+      'Fichário', 'fichário', 'FICHÁRIO', 'Fichario', 'fichario', 'FICHARIO',
+      'Atividade', 'atividade', 'ATIVIDADE', 'Atividades', 'atividades', 'ATIVIDADES'
+    ];
+
+    // Lista de padrões a IGNORAR
+    const ignoredPatterns = [
+      /^Controle\s+interno$/i, /^AGENDA\s+\d+/i, /^Módulo\s+\d+/i, /^Aula\s+\d+/i,
+      /^Nesta\s+agenda/i, /^Para\s+acessar/i, /^Conteúdo:/i, /^Artigos/i
+    ];
+
+    while ((match = strongPattern.exec(htmlContent)) !== null) {
+      const title = (match[1] || match[2]).trim();
+      const index = match.index;
+
+      // Verificar se deve ser ignorado
+      if (ignoredPatterns.some(pattern => pattern.test(title))) {
+        console.log(`  ⊗ Ignorando: "${title}"`);
+        continue;
+      }
+
+      // Verificar se é uma seção conhecida
+      const isKnownSection = knownSections.some(section => {
+        const sectionLower = section.toLowerCase().trim();
+        const titleLower = title.toLowerCase().trim();
+        return titleLower === sectionLower || titleLower.includes(sectionLower) || sectionLower.includes(titleLower);
+      });
+
+      if (isKnownSection && title.length >= 5 && title.length <= 100) {
+        headings.push({
+          level: 'strong',
+          title,
+          index,
+          html: match[0]
+        });
+        console.log(`  Título encontrado [strong]: "${title}" na posição ${index}`);
+      }
+    }
+  }
+
+  if (headings.length === 0) {
+    console.log('  ✗ Nenhum título HTML ou <strong> encontrado');
     return sections;
   }
 
-  console.log(`\n  ✓ ${headings.length} títulos HTML encontrados`);
+  console.log(`\n  ✓ ${headings.length} títulos encontrados`);
 
-  // Extrair conteúdo entre os títulos
+  // REGRA SIMPLES: Cada seção começa logo após seu título e termina EXATAMENTE antes do próximo título
+  // Nada que esteja entre seções deve aparecer em nenhuma delas
+  console.log('\n>>> Extraindo conteúdo com limites EXATOS (seção termina ANTES do próximo título)...');
+
   for (let i = 0; i < headings.length; i++) {
     const current = headings[i];
     const next = headings[i + 1];
 
-    // Posição inicial: após o título atual
-    const start = current.index + current.html.length;
-    // Posição final: início do próximo título ou fim do documento
-    const end = next ? next.index : htmlContent.length;
+    // Início: logo após o título atual
+    const contentStart = current.index + current.html.length;
 
-    let sectionContent = htmlContent.substring(start, end).trim();
+    // Fim: EXATAMENTE antes do próximo título (não inclui nada que esteja fora)
+    const contentEnd = next ? next.index : htmlContent.length;
+
+    // Extrair conteúdo
+    let sectionContent = htmlContent.substring(contentStart, contentEnd).trim();
 
     // Limpar textos de marcação (Fonte: autor, etc.)
     sectionContent = sectionContent.replace(/<p>\s*Fonte:\s*(autor|Autor|Freepik)\s*<\/p>/gi, '');

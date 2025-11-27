@@ -38,8 +38,8 @@ function initDatabase() {
         titulo TEXT NOT NULL,
         arquivo_original TEXT,
         arquivo_html TEXT,
-        data_inicio DATETIME NOT NULL,
-        data_fim DATETIME NOT NULL,
+        data_inicio DATETIME,
+        data_fim DATETIME,
         status TEXT DEFAULT 'ativa',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (professor_id) REFERENCES users(id)

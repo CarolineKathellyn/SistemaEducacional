@@ -61,7 +61,7 @@ async function loadDashboard() {
         const activities = await response.json();
         
         const now = new Date();
-        const atividadesAtivas = activities.filter(a => new Date(a.data_fim) > now).length;
+        const atividadesAtivas = activities.filter(a => !a.data_fim || new Date(a.data_fim) > now).length;
         
         document.getElementById('totalAtividades').textContent = activities.length;
         document.getElementById('atividadesAtivas').textContent = atividadesAtivas;
@@ -222,15 +222,15 @@ function showPreview() {
                 <p><strong>Professor:</strong> ${professor}</p>
                 <p><strong>Módulo:</strong> ${modulo}</p>
                 <p><strong>Agenda:</strong> ${agenda}</p>
-                <p><strong>Data de Início:</strong> ${new Date(dataInicio).toLocaleString('pt-BR')}</p>
-                <p><strong>Data de Fim:</strong> ${new Date(dataFim).toLocaleString('pt-BR')}</p>
+                ${dataInicio ? `<p><strong>Data de Início:</strong> ${new Date(dataInicio).toLocaleString('pt-BR')}</p>` : ''}
+                ${dataFim ? `<p><strong>Data de Fim:</strong> ${new Date(dataFim).toLocaleString('pt-BR')}</p>` : ''}
             </div>
         </div>
     `;
 }
 
 async function createActivity() {
-    // Garantir que as datas sejam ISO strings completas
+    // Garantir que as datas sejam ISO strings completas (apenas se preenchidas)
     const dataInicioValue = document.getElementById('dataInicio').value;
     const dataFimValue = document.getElementById('dataFim').value;
 
@@ -240,8 +240,8 @@ async function createActivity() {
         modulo: document.getElementById('modulo').value,
         agenda: document.getElementById('agenda').value,
         titulo: document.getElementById('titulo').value,
-        data_inicio: new Date(dataInicioValue).toISOString(),
-        data_fim: new Date(dataFimValue).toISOString()
+        data_inicio: dataInicioValue ? new Date(dataInicioValue).toISOString() : null,
+        data_fim: dataFimValue ? new Date(dataFimValue).toISOString() : null
     };
 
     console.log('Datas enviadas:', activityData.data_inicio, activityData.data_fim);
@@ -325,16 +325,16 @@ function displayActivities(activities) {
 
     listDiv.innerHTML = activities.map(activity => {
         const now = new Date();
-        const dataFim = new Date(activity.data_fim);
-        const isOpen = dataFim > now;
-        
+        const dataFim = activity.data_fim ? new Date(activity.data_fim) : null;
+        const isOpen = dataFim ? dataFim > now : true;
+
         return `
             <div class="activity-card">
                 <h3>${activity.titulo}</h3>
                 <p><strong>Curso:</strong> ${activity.curso}</p>
                 <p><strong>Módulo:</strong> ${activity.modulo}</p>
-                <p><strong>Início:</strong> ${new Date(activity.data_inicio).toLocaleString('pt-BR')}</p>
-                <p><strong>Fim:</strong> ${new Date(activity.data_fim).toLocaleString('pt-BR')}</p>
+                ${activity.data_inicio ? `<p><strong>Início:</strong> ${new Date(activity.data_inicio).toLocaleString('pt-BR')}</p>` : ''}
+                ${activity.data_fim ? `<p><strong>Fim:</strong> ${new Date(activity.data_fim).toLocaleString('pt-BR')}</p>` : '<p style="color: #999;"><em>Sem prazo definido</em></p>'}
                 <p><strong>Status:</strong> <span style="color: ${isOpen ? 'green' : 'red'}">${isOpen ? 'Aberta' : 'Encerrada'}</span></p>
                 <div style="margin-top: 15px;">
                     <button onclick="viewSubmissions(${activity.id})" class="btn-view">Ver Submissões</button>

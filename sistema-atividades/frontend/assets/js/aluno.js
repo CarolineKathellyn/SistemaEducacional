@@ -47,23 +47,28 @@ function displayActivities(activities) {
 
     grid.innerHTML = activities.map(activity => {
         const now = new Date();
-        const dataInicio = new Date(activity.data_inicio);
-        const dataFim = new Date(activity.data_fim);
+        const dataInicio = activity.data_inicio ? new Date(activity.data_inicio) : null;
+        const dataFim = activity.data_fim ? new Date(activity.data_fim) : null;
 
         let status, statusClass, statusText;
 
-        if (now < dataInicio) {
-            status = 'pending';
-            statusClass = 'pending';
-            statusText = '⏳ Não iniciada';
-        } else if (now >= dataInicio && now <= dataFim) {
+        // Se não há datas definidas, a atividade está sempre aberta
+        if (!dataInicio && !dataFim) {
             status = 'open';
             statusClass = 'open';
             statusText = '✓ Aberta';
-        } else {
+        } else if (dataInicio && now < dataInicio) {
+            status = 'pending';
+            statusClass = 'pending';
+            statusText = '⏳ Não iniciada';
+        } else if (dataFim && now > dataFim) {
             status = 'closed';
             statusClass = 'closed';
             statusText = '✕ Encerrada';
+        } else {
+            status = 'open';
+            statusClass = 'open';
+            statusText = '✓ Aberta';
         }
 
         return `
@@ -75,16 +80,22 @@ function displayActivities(activities) {
                         <p>Professor: ${activity.professor_nome}</p>
                     </div>
                 </div>
+                ${dataInicio || dataFim ? `
                 <div class="activity-dates">
+                    ${dataInicio ? `
                     <div class="date-item">
                         <span>Início:</span>
                         <strong>${dataInicio.toLocaleString('pt-BR')}</strong>
                     </div>
+                    ` : ''}
+                    ${dataFim ? `
                     <div class="date-item">
                         <span>Término:</span>
                         <strong>${dataFim.toLocaleString('pt-BR')}</strong>
                     </div>
+                    ` : ''}
                 </div>
+                ` : '<p style="color: #999; font-size: 0.9em; margin: 10px 0;">Sem prazo definido</p>'}
                 <span class="status-badge ${statusClass}">
                     ${statusText}
                 </span>

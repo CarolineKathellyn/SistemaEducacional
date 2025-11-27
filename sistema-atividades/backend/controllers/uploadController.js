@@ -1,6 +1,13 @@
 const fs = require('fs').promises;
+const fsSync = require('fs');
 const path = require('path');
 const { parseDocx } = require('../utils/docxParser');
+
+// Criar diretório generated se não existir
+const generatedDir = path.join(__dirname, '..', 'generated');
+if (!fsSync.existsSync(generatedDir)) {
+  fsSync.mkdirSync(generatedDir, { recursive: true });
+}
 
 // Armazenar arquivos processados temporariamente
 const processedFiles = new Map();
