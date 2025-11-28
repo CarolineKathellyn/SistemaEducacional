@@ -153,22 +153,18 @@ function formatTextToHTML(text) {
     html = html.replace(/<strong>/g, '<strong style="font-weight: bold;">');
     html = html.replace(/<b>/g, '<strong style="font-weight: bold;">');
 
-    // ENVOLVER TODAS AS IMAGENS (exceto ícones de seção) COM DIV DE CONTROLE
-    // Procurar por TODAS as tags img e envolver com div
-    // para controlar posicionamento (float left) e tamanho
+    // CENTRALIZAR TODAS AS IMAGENS COM DIV WRAPPER
+    // Procurar por TODAS as tags img e envolver com div centralizado
     html = html.replace(
       /<img([^>]*)>/gi,
       function(match, attributes) {
-        // Verificar se é um ícone de seção (imagem dentro de <p><img/></p>)
-        // Ícones não devem ter wrapper
-
-        // Extrair width da imagem se existir, senão usar 180px
+        // Extrair width da imagem se existir, senão usar 300px
         const widthMatch = attributes.match(/width="(\d+)"/);
-        const width = widthMatch ? widthMatch[1] : '180';
+        const width = widthMatch ? widthMatch[1] : '300';
 
-        // Criar div wrapper com float left e controle de tamanho
-        return `<div style="float: left; width: ${width}px; margin-right: 15px; margin-bottom: 10px;">` +
-               `<img${attributes} style="max-width: 100%; height: auto; display: block;">` +
+        // Criar div wrapper centralizado com margem auto e quebra de linha
+        return `<div style="text-align: center; margin: 20px auto; clear: both; width: 100%;">` +
+               `<img${attributes} style="max-width: ${width}px; width: auto; height: auto; display: inline-block; margin: 0 auto;">` +
                `</div>`;
       }
     );
@@ -472,15 +468,12 @@ function generateSectionPage(sectionKey, sectionTitle, sectionIcon, sectionConte
             font-family: Calibri, 'Open Sans', Arial, sans-serif;
             font-size: 12pt;
             line-height: 1.5;
-            overflow: auto; /* Clearfix para imagens flutuantes */
+            clear: both; /* Clearfix para garantir que texto fique abaixo das imagens */
         }
         .content p:first-child::first-letter {
             font-size: 3.5em;
             font-family: 'Merriweather', serif;
             font-weight: 700;
-            float: left;
-            line-height: 0.8;
-            margin: 8px 8px 0 0;
             color: #1e3a8a;
         }
         .content strong {
@@ -494,9 +487,10 @@ function generateSectionPage(sectionKey, sectionTitle, sectionIcon, sectionConte
         .content h1, .content h2, .content h3, .content h4, .content h5, .content h6 {
             color: #1e3a8a;
             font-weight: 700 !important;
+            margin-top: 25px;
             margin-bottom: 15px;
             font-family: Calibri, 'Open Sans', Arial, sans-serif;
-            clear: both; /* Evitar que títulos fiquem ao lado de imagens flutuantes */
+            clear: both;
         }
         .content h1 {
             font-size: 16pt;
@@ -509,10 +503,12 @@ function generateSectionPage(sectionKey, sectionTitle, sectionIcon, sectionConte
         }
         .content img {
             /* Imagens serão controladas pela div wrapper */
+            max-width: 100%;
+            height: auto;
         }
-        /* Suporte para imagens flutuantes (wrapping de texto) */
+        /* Centralizar containers de imagem */
         .content > div {
-            margin-bottom: 10px;
+            margin-bottom: 20px;
         }
         /* Clearfix após parágrafos com imagens */
         .content::after {
@@ -621,44 +617,144 @@ function generateSectionPage(sectionKey, sectionTitle, sectionIcon, sectionConte
             <button onclick="openEditor()" class="btn" id="toggleEditorBtn">✏️ Editar HTML/CSS</button>
         </div>
 
-        <!-- Editor HTML/CSS -->
+        <!-- Editor HTML/CSS Avançado -->
         <div id="editorPanel" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 9999; overflow: auto;">
-            <div style="max-width: 1400px; margin: 0 auto; padding: 20px;">
+            <div style="max-width: 1600px; margin: 0 auto; padding: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                    <h2 style="color: white; margin: 0;">Editor HTML/CSS</h2>
+                    <h2 style="color: white; margin: 0;">✨ Editor HTML/CSS Avançado</h2>
                     <div>
+                        <button onclick="toggleViewMode()" id="viewModeBtn" style="padding: 12px 24px; background: #8b5cf6; color: white; border: none; border-radius: 6px; cursor: pointer; margin-right: 10px; font-weight: 600;">👁️ Modo Visual</button>
                         <button onclick="applyChanges()" style="padding: 12px 24px; background: #10b981; color: white; border: none; border-radius: 6px; cursor: pointer; margin-right: 10px; font-weight: 600;">✓ Aplicar</button>
                         <button onclick="closeEditor()" style="padding: 12px 24px; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">✕ Fechar</button>
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
-                    <!-- HTML Editor -->
-                    <div>
-                        <label style="color: white; display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px;">HTML do Conteúdo</label>
-                        <textarea id="htmlEditor" style="width: 100%; height: 400px; background: #1e1e1e; color: #d4d4d4; border: 1px solid #3e3e42; border-radius: 6px; padding: 15px; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; resize: vertical;"></textarea>
-                    </div>
+                <!-- Modo Código -->
+                <div id="codeMode" style="display: block;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                        <!-- HTML Editor -->
+                        <div>
+                            <label style="color: white; display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px;">HTML do Conteúdo</label>
+                            <textarea id="htmlEditor" style="width: 100%; height: 400px; background: #1e1e1e; color: #d4d4d4; border: 1px solid #3e3e42; border-radius: 6px; padding: 15px; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; resize: vertical;"></textarea>
+                        </div>
 
-                    <!-- CSS Editor -->
-                    <div>
-                        <label style="color: white; display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px;">CSS Customizado</label>
-                        <textarea id="cssEditor" style="width: 100%; height: 400px; background: #1e1e1e; color: #d4d4d4; border: 1px solid #3e3e42; border-radius: 6px; padding: 15px; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; resize: vertical;"></textarea>
+                        <!-- CSS Editor -->
+                        <div>
+                            <label style="color: white; display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px;">CSS Customizado</label>
+                            <textarea id="cssEditor" style="width: 100%; height: 400px; background: #1e1e1e; color: #d4d4d4; border: 1px solid #3e3e42; border-radius: 6px; padding: 15px; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; resize: vertical;"></textarea>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Preview -->
-                <div>
+                <!-- Modo Visual -->
+                <div id="visualMode" style="display: none;">
+                    <!-- Toolbar de Elementos -->
+                    <div style="background: #2d3748; padding: 15px; border-radius: 6px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                        <span style="color: white; font-weight: 600; margin-right: 10px;">🛠️ Ferramentas:</span>
+                        <button onclick="insertElement('p')" class="tool-btn">📝 Parágrafo</button>
+                        <button onclick="insertElement('h2')" class="tool-btn">📰 Título H2</button>
+                        <button onclick="insertElement('h3')" class="tool-btn">📋 Título H3</button>
+                        <button onclick="insertElement('div')" class="tool-btn">📦 Div</button>
+                        <button onclick="insertElement('img')" class="tool-btn">🖼️ Imagem</button>
+                        <button onclick="insertElement('ul')" class="tool-btn">📃 Lista</button>
+                        <button onclick="insertElement('table')" class="tool-btn">📊 Tabela</button>
+                        <span style="color: #64748b; margin: 0 10px;">|</span>
+                        <button onclick="deleteSelectedElement()" class="tool-btn" style="background: #ef4444;">🗑️ Deletar</button>
+                        <button onclick="duplicateSelectedElement()" class="tool-btn" style="background: #06b6d4;">📋 Duplicar</button>
+                    </div>
+
+                    <!-- Painel de Edição e Preview -->
+                    <div style="display: grid; grid-template-columns: 300px 1fr; gap: 20px;">
+                        <!-- Painel de Propriedades -->
+                        <div style="background: #2d3748; border-radius: 6px; padding: 20px; height: fit-content; max-height: 600px; overflow-y: auto;">
+                            <h3 style="color: white; margin-bottom: 15px; font-size: 16px;">⚙️ Propriedades</h3>
+                            <div id="propertiesPanel">
+                                <p style="color: #94a3b8; font-size: 14px;">Selecione um elemento para editar suas propriedades</p>
+                            </div>
+                        </div>
+
+                        <!-- Preview Interativo -->
+                        <div>
+                            <label style="color: white; display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px;">Preview Interativo (clique nos elementos para selecionar)</label>
+                            <div id="visualPreview" style="background: white; border-radius: 6px; padding: 40px; min-height: 500px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); position: relative;">
+                                <!-- Conteúdo será carregado aqui -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Modo Código -->
+                <div id="codePreview">
                     <label style="color: white; display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px;">Preview</label>
                     <div id="previewPane" style="background: white; border-radius: 6px; padding: 40px; min-height: 300px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);"></div>
                 </div>
 
                 <div style="margin-top: 20px; padding: 15px; background: rgba(59, 130, 246, 0.1); border-left: 4px solid #3b82f6; border-radius: 4px;">
                     <p style="color: #93c5fd; margin: 0; font-size: 13px;">
-                        💡 <strong>Dica:</strong> Edite o HTML e CSS acima. O HTML mostra apenas o conteúdo do texto (não a estrutura da página). Clique em "Aplicar" para salvar permanentemente as alterações.
+                        💡 <strong>Modo Visual:</strong> Clique nos elementos para selecioná-los e editar propriedades. Use as ferramentas para adicionar novos elementos.<br>
+                        �� <strong>Modo Código:</strong> Edite HTML e CSS diretamente. Clique em "Aplicar" para salvar permanentemente.
                     </p>
                 </div>
             </div>
         </div>
+
+        <style>
+            .tool-btn {
+                padding: 8px 16px;
+                background: #4f46e5;
+                color: white;
+                border: none;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 13px;
+                font-weight: 500;
+                transition: all 0.2s;
+            }
+            .tool-btn:hover {
+                background: #4338ca;
+                transform: translateY(-1px);
+            }
+            .selected-element {
+                outline: 3px solid #3b82f6!important;
+                outline-offset: 2px;
+                position: relative;
+            }
+            .selected-element::before {
+                content: '✏️ Selecionado';
+                position: absolute;
+                top: -25px;
+                left: 0;
+                background: #3b82f6;
+                color: white;
+                padding: 4px 8px;
+                border-radius: 4px;
+                font-size: 11px;
+                font-weight: 600;
+                z-index: 1000;
+            }
+            .element-hover {
+                outline: 2px dashed #94a3b8;
+                outline-offset: 2px;
+                cursor: pointer;
+            }
+            .property-input {
+                width: 100%;
+                padding: 8px;
+                background: #1e293b;
+                color: white;
+                border: 1px solid #475569;
+                border-radius: 4px;
+                margin-bottom: 10px;
+                font-size: 13px;
+            }
+            .property-label {
+                color: #cbd5e1;
+                font-size: 12px;
+                font-weight: 600;
+                display: block;
+                margin-bottom: 5px;
+            }
+        </style>
 
         <script>
             // Extrair timestamp e section key da URL para carregar arquivos raw
@@ -666,6 +762,379 @@ function generateSectionPage(sectionKey, sectionTitle, sectionIcon, sectionConte
             const urlMatch = currentUrl.match(/section_(\\w+)_(\\d+)\\.html/);
             const sectionKey = urlMatch ? urlMatch[1] : null;
             const timestamp = urlMatch ? urlMatch[2] : null;
+
+            // Estado do editor
+            let selectedElement = null;
+            let isVisualMode = false;
+
+            // Função para alternar entre modos
+            function toggleViewMode() {
+                isVisualMode = !isVisualMode;
+                const codeMode = document.getElementById('codeMode');
+                const visualMode = document.getElementById('visualMode');
+                const codePreview = document.getElementById('codePreview');
+                const viewModeBtn = document.getElementById('viewModeBtn');
+
+                if (isVisualMode) {
+                    codeMode.style.display = 'none';
+                    codePreview.style.display = 'none';
+                    visualMode.style.display = 'block';
+                    viewModeBtn.textContent = '💻 Modo Código';
+                    initVisualMode();
+                } else {
+                    codeMode.style.display = 'block';
+                    codePreview.style.display = 'block';
+                    visualMode.style.display = 'none';
+                    viewModeBtn.textContent = '👁️ Modo Visual';
+                    // Sincronizar HTML do modo visual para o editor de código
+                    syncFromVisualToCode();
+                }
+            }
+
+            // Inicializar modo visual
+            function initVisualMode() {
+                const visualPreview = document.getElementById('visualPreview');
+                const htmlEditor = document.getElementById('htmlEditor');
+                const cssEditor = document.getElementById('cssEditor');
+
+                // Carregar conteúdo no preview visual
+                visualPreview.innerHTML = '<style>' + cssEditor.value + '</style>' + htmlEditor.value;
+
+                // Adicionar eventos de clique e hover em todos os elementos
+                makeElementsSelectable(visualPreview);
+            }
+
+            // Tornar elementos selecionáveis
+            function makeElementsSelectable(container) {
+                const allElements = container.querySelectorAll('p, h1, h2, h3, h4, h5, h6, div, img, ul, ol, li, table, tr, td, th, span, strong, em');
+
+                allElements.forEach(element => {
+                    // Adicionar hover
+                    element.addEventListener('mouseenter', function(e) {
+                        if (e.target !== container && !e.target.classList.contains('selected-element')) {
+                            e.target.classList.add('element-hover');
+                        }
+                        e.stopPropagation();
+                    });
+
+                    element.addEventListener('mouseleave', function(e) {
+                        e.target.classList.remove('element-hover');
+                    });
+
+                    // Adicionar clique para seleção
+                    element.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        selectElement(e.target);
+                    });
+                });
+            }
+
+            // Selecionar elemento
+            function selectElement(element) {
+                // Remover seleção anterior
+                if (selectedElement) {
+                    selectedElement.classList.remove('selected-element');
+                }
+
+                // Selecionar novo elemento
+                selectedElement = element;
+                element.classList.add('selected-element');
+                element.classList.remove('element-hover');
+
+                // Mostrar propriedades
+                showProperties(element);
+            }
+
+            // Mostrar propriedades do elemento selecionado
+            function showProperties(element) {
+                const panel = document.getElementById('propertiesPanel');
+                const tagName = element.tagName.toLowerCase();
+                const computedStyle = window.getComputedStyle(element);
+
+                let propertiesHTML = '<div style="margin-bottom: 15px;">';
+                propertiesHTML += '<span style="color: #3b82f6; font-weight: 700; font-size: 14px;">&lt;' + tagName + '&gt;</span>';
+                propertiesHTML += '</div>';
+
+                // Conteúdo do elemento (se for texto)
+                if (tagName === 'p' || tagName.startsWith('h') || tagName === 'span' || tagName === 'strong' || tagName === 'em') {
+                    propertiesHTML += '<label class="property-label">Texto:</label>';
+                    propertiesHTML += '<textarea class="property-input" onchange="updateElementContent(this.value)" style="min-height: 80px;">' + element.textContent + '</textarea>';
+                }
+
+                // Propriedades de imagem
+                if (tagName === 'img') {
+                    propertiesHTML += '<label class="property-label">URL da Imagem:</label>';
+                    propertiesHTML += '<input type="text" class="property-input" value="' + (element.src || '') + '" onchange="updateImageSrc(this.value)">';
+
+                    propertiesHTML += '<label class="property-label">Largura (px):</label>';
+                    propertiesHTML += '<input type="number" class="property-input" value="' + (element.width || '') + '" onchange="updateImageWidth(this.value)">';
+
+                    propertiesHTML += '<label class="property-label">Alt Text:</label>';
+                    propertiesHTML += '<input type="text" class="property-input" value="' + (element.alt || '') + '" onchange="updateImageAlt(this.value)">';
+                }
+
+                // Posicionamento
+                propertiesHTML += '<hr style="border-color: #475569; margin: 20px 0;">';
+                propertiesHTML += '<h4 style="color: white; margin-bottom: 10px; font-size: 14px;">📐 Posicionamento</h4>';
+
+                propertiesHTML += '<label class="property-label">Display:</label>';
+                propertiesHTML += '<select class="property-input" onchange="updateStyle(\\'display\\', this.value)">';
+                propertiesHTML += '<option value="block"' + (computedStyle.display === 'block' ? ' selected' : '') + '>Block</option>';
+                propertiesHTML += '<option value="inline-block"' + (computedStyle.display === 'inline-block' ? ' selected' : '') + '>Inline Block</option>';
+                propertiesHTML += '<option value="inline"' + (computedStyle.display === 'inline' ? ' selected' : '') + '>Inline</option>';
+                propertiesHTML += '<option value="flex"' + (computedStyle.display === 'flex' ? ' selected' : '') + '>Flex</option>';
+                propertiesHTML += '<option value="none"' + (computedStyle.display === 'none' ? ' selected' : '') + '>None</option>';
+                propertiesHTML += '</select>';
+
+                propertiesHTML += '<label class="property-label">Alinhamento de Texto:</label>';
+                propertiesHTML += '<select class="property-input" onchange="updateStyle(\\'text-align\\', this.value)">';
+                propertiesHTML += '<option value="left"' + (computedStyle.textAlign === 'left' ? ' selected' : '') + '>Esquerda</option>';
+                propertiesHTML += '<option value="center"' + (computedStyle.textAlign === 'center' ? ' selected' : '') + '>Centro</option>';
+                propertiesHTML += '<option value="right"' + (computedStyle.textAlign === 'right' ? ' selected' : '') + '>Direita</option>';
+                propertiesHTML += '<option value="justify"' + (computedStyle.textAlign === 'justify' ? ' selected' : '') + '>Justificado</option>';
+                propertiesHTML += '</select>';
+
+                propertiesHTML += '<label class="property-label">Float:</label>';
+                propertiesHTML += '<select class="property-input" onchange="updateStyle(\\'float\\', this.value)">';
+                propertiesHTML += '<option value="none"' + (computedStyle.float === 'none' ? ' selected' : '') + '>None</option>';
+                propertiesHTML += '<option value="left"' + (computedStyle.float === 'left' ? ' selected' : '') + '>Left</option>';
+                propertiesHTML += '<option value="right"' + (computedStyle.float === 'right' ? ' selected' : '') + '>Right</option>';
+                propertiesHTML += '</select>';
+
+                // Margens e Padding
+                propertiesHTML += '<hr style="border-color: #475569; margin: 20px 0;">';
+                propertiesHTML += '<h4 style="color: white; margin-bottom: 10px; font-size: 14px;">📏 Espaçamento</h4>';
+
+                const currentMargin = element.style.margin || '0px';
+                propertiesHTML += '<label class="property-label">Margem:</label>';
+                propertiesHTML += '<input type="text" class="property-input" value="' + currentMargin + '" onchange="updateStyle(\\'margin\\', this.value)" placeholder="Ex: 10px 20px">';
+
+                const currentPadding = element.style.padding || '0px';
+                propertiesHTML += '<label class="property-label">Padding:</label>';
+                propertiesHTML += '<input type="text" class="property-input" value="' + currentPadding + '" onchange="updateStyle(\\'padding\\', this.value)" placeholder="Ex: 10px 20px">';
+
+                // Estilo de texto
+                propertiesHTML += '<hr style="border-color: #475569; margin: 20px 0;">';
+                propertiesHTML += '<h4 style="color: white; margin-bottom: 10px; font-size: 14px;">✍️ Texto</h4>';
+
+                propertiesHTML += '<label class="property-label">Cor do Texto:</label>';
+                propertiesHTML += '<input type="color" class="property-input" value="' + rgbToHex(computedStyle.color) + '" onchange="updateStyle(\\'color\\', this.value)">';
+
+                propertiesHTML += '<label class="property-label">Tamanho da Fonte:</label>';
+                propertiesHTML += '<input type="text" class="property-input" value="' + computedStyle.fontSize + '" onchange="updateStyle(\\'font-size\\', this.value)" placeholder="Ex: 16px">';
+
+                propertiesHTML += '<label class="property-label">Peso da Fonte:</label>';
+                propertiesHTML += '<select class="property-input" onchange="updateStyle(\\'font-weight\\', this.value)">';
+                propertiesHTML += '<option value="normal"' + (computedStyle.fontWeight === '400' || computedStyle.fontWeight === 'normal' ? ' selected' : '') + '>Normal</option>';
+                propertiesHTML += '<option value="bold"' + (computedStyle.fontWeight === '700' || computedStyle.fontWeight === 'bold' ? ' selected' : '') + '>Negrito</option>';
+                propertiesHTML += '</select>';
+
+                // Background
+                propertiesHTML += '<label class="property-label">Cor de Fundo:</label>';
+                propertiesHTML += '<input type="color" class="property-input" value="' + rgbToHex(computedStyle.backgroundColor) + '" onchange="updateStyle(\\'background-color\\', this.value)">';
+
+                // Largura
+                propertiesHTML += '<label class="property-label">Largura:</label>';
+                propertiesHTML += '<input type="text" class="property-input" value="' + (element.style.width || 'auto') + '" onchange="updateStyle(\\'width\\', this.value)" placeholder="Ex: 100px, 50%, auto">';
+
+                // Altura
+                propertiesHTML += '<label class="property-label">Altura:</label>';
+                propertiesHTML += '<input type="text" class="property-input" value="' + (element.style.height || 'auto') + '" onchange="updateStyle(\\'height\\', this.value)" placeholder="Ex: 100px, 50%, auto">';
+
+                // Botões de ação
+                propertiesHTML += '<hr style="border-color: #475569; margin: 20px 0;">';
+                propertiesHTML += '<div style="display: flex; gap: 8px;">';
+                propertiesHTML += '<button onclick="moveElementUp()" class="tool-btn" style="flex: 1;">⬆️ Mover Cima</button>';
+                propertiesHTML += '<button onclick="moveElementDown()" class="tool-btn" style="flex: 1;">⬇️ Mover Baixo</button>';
+                propertiesHTML += '</div>';
+
+                panel.innerHTML = propertiesHTML;
+            }
+
+            // Converter RGB para HEX
+            function rgbToHex(rgb) {
+                if (rgb.startsWith('#')) return rgb;
+                const values = rgb.match(/\\d+/g);
+                if (!values || values.length < 3) return '#000000';
+                const hex = '#' + values.slice(0,3).map(x => {
+                    const h = parseInt(x).toString(16);
+                    return h.length === 1 ? '0' + h : h;
+                }).join('');
+                return hex;
+            }
+
+            // Atualizar conteúdo do elemento
+            function updateElementContent(value) {
+                if (selectedElement) {
+                    selectedElement.textContent = value;
+                }
+            }
+
+            // Atualizar estilo do elemento
+            function updateStyle(property, value) {
+                if (selectedElement) {
+                    selectedElement.style[property] = value;
+                }
+            }
+
+            // Atualizar propriedades de imagem
+            function updateImageSrc(value) {
+                if (selectedElement && selectedElement.tagName === 'IMG') {
+                    selectedElement.src = value;
+                }
+            }
+
+            function updateImageWidth(value) {
+                if (selectedElement && selectedElement.tagName === 'IMG') {
+                    selectedElement.width = value;
+                    selectedElement.style.width = value + 'px';
+                }
+            }
+
+            function updateImageAlt(value) {
+                if (selectedElement && selectedElement.tagName === 'IMG') {
+                    selectedElement.alt = value;
+                }
+            }
+
+            // Mover elemento para cima
+            function moveElementUp() {
+                if (!selectedElement || !selectedElement.previousElementSibling) return;
+                selectedElement.parentNode.insertBefore(selectedElement, selectedElement.previousElementSibling);
+            }
+
+            // Mover elemento para baixo
+            function moveElementDown() {
+                if (!selectedElement || !selectedElement.nextElementSibling) return;
+                selectedElement.parentNode.insertBefore(selectedElement.nextElementSibling, selectedElement);
+            }
+
+            // Deletar elemento selecionado
+            function deleteSelectedElement() {
+                if (!selectedElement) {
+                    alert('Selecione um elemento primeiro!');
+                    return;
+                }
+                if (confirm('Tem certeza que deseja deletar este elemento?')) {
+                    selectedElement.remove();
+                    selectedElement = null;
+                    document.getElementById('propertiesPanel').innerHTML = '<p style="color: #94a3b8; font-size: 14px;">Elemento deletado. Selecione outro elemento.</p>';
+                }
+            }
+
+            // Duplicar elemento selecionado
+            function duplicateSelectedElement() {
+                if (!selectedElement) {
+                    alert('Selecione um elemento primeiro!');
+                    return;
+                }
+                const clone = selectedElement.cloneNode(true);
+                clone.classList.remove('selected-element');
+                selectedElement.parentNode.insertBefore(clone, selectedElement.nextSibling);
+
+                // Tornar o clone selecionável
+                makeElementsSelectable(document.getElementById('visualPreview'));
+
+                showNotification('✓ Elemento duplicado!');
+            }
+
+            // Inserir novo elemento
+            function insertElement(type) {
+                const visualPreview = document.getElementById('visualPreview');
+                let newElement;
+
+                switch(type) {
+                    case 'p':
+                        newElement = document.createElement('p');
+                        newElement.textContent = 'Novo parágrafo. Clique para editar.';
+                        break;
+                    case 'h2':
+                        newElement = document.createElement('h2');
+                        newElement.textContent = 'Novo Título H2';
+                        break;
+                    case 'h3':
+                        newElement = document.createElement('h3');
+                        newElement.textContent = 'Novo Título H3';
+                        break;
+                    case 'div':
+                        newElement = document.createElement('div');
+                        newElement.textContent = 'Nova div. Clique para editar.';
+                        newElement.style.padding = '20px';
+                        newElement.style.border = '2px dashed #cbd5e1';
+                        newElement.style.margin = '10px 0';
+                        break;
+                    case 'img':
+                        newElement = document.createElement('img');
+                        newElement.src = 'https://via.placeholder.com/300x200?text=Nova+Imagem';
+                        newElement.alt = 'Nova imagem';
+                        newElement.style.maxWidth = '300px';
+                        newElement.style.display = 'block';
+                        newElement.style.margin = '20px auto';
+                        break;
+                    case 'ul':
+                        newElement = document.createElement('ul');
+                        for (let i = 1; i <= 3; i++) {
+                            const li = document.createElement('li');
+                            li.textContent = 'Item ' + i;
+                            newElement.appendChild(li);
+                        }
+                        break;
+                    case 'table':
+                        newElement = document.createElement('table');
+                        newElement.style.border = '1px solid #cbd5e1';
+                        newElement.style.borderCollapse = 'collapse';
+                        newElement.style.width = '100%';
+                        for (let i = 0; i < 3; i++) {
+                            const tr = document.createElement('tr');
+                            for (let j = 0; j < 3; j++) {
+                                const td = document.createElement(i === 0 ? 'th' : 'td');
+                                td.textContent = i === 0 ? 'Cabeçalho ' + (j+1) : 'Célula ' + i + ',' + j;
+                                td.style.border = '1px solid #cbd5e1';
+                                td.style.padding = '8px';
+                                tr.appendChild(td);
+                            }
+                            newElement.appendChild(tr);
+                        }
+                        break;
+                }
+
+                if (selectedElement) {
+                    // Inserir após elemento selecionado
+                    selectedElement.parentNode.insertBefore(newElement, selectedElement.nextSibling);
+                } else {
+                    // Inserir no final
+                    visualPreview.appendChild(newElement);
+                }
+
+                // Tornar o novo elemento selecionável
+                makeElementsSelectable(visualPreview);
+
+                // Selecionar o novo elemento
+                selectElement(newElement);
+
+                showNotification('✓ Elemento inserido!');
+            }
+
+            // Sincronizar do modo visual para o código
+            function syncFromVisualToCode() {
+                const visualPreview = document.getElementById('visualPreview');
+                const htmlEditor = document.getElementById('htmlEditor');
+
+                // Remover classes de seleção antes de sincronizar
+                const selected = visualPreview.querySelectorAll('.selected-element, .element-hover');
+                selected.forEach(el => {
+                    el.classList.remove('selected-element', 'element-hover');
+                });
+
+                // Extrair apenas o conteúdo, não incluir a tag style
+                let content = visualPreview.innerHTML;
+                // Remover tag style do conteúdo
+                content = content.replace(/<style[^>]*>.*?<\\/style>/gs, '').trim();
+
+                htmlEditor.value = content;
+                doUpdatePreview();
+            }
 
             // Função para abrir o editor
             function openEditor() {

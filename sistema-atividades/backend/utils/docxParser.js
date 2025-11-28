@@ -75,30 +75,14 @@ async function parseDocx(filePath) {
                 attributes.height = String(finalHeight);
               }
 
-              // REGRA 3: Determinar posicionamento baseado no tamanho
-              // Largura típica de documento Word: ~600-700px (A4 com margens)
-              // Imagens > 400px de largura = consideradas "grandes" e centralizadas
-              // Imagens <= 400px = podem ser alinhadas à direita ou esquerda
-
-              const PAGE_WIDTH_THRESHOLD = 400; // pixels
-              const isLargeImage = finalWidth > PAGE_WIDTH_THRESHOLD;
-
+              // REGRA 3: CENTRALIZAR TODAS AS IMAGENS
+              // Todas as imagens serão centralizadas com display block e margin auto
               let imageStyle = '';
-              let alignment = 'center'; // padrão
+              let alignment = 'center';
 
-              if (isLargeImage) {
-                // Imagem grande: centralizar
-                alignment = 'center';
-                imageStyle = `width: ${finalWidth}px; height: ${finalHeight}px; display: block; margin: 0 auto; max-width: 100%;`;
-                console.log(`\n📐 Imagem GRANDE (${finalWidth}px) - Centralizando`);
-              } else {
-                // Imagem pequena/média: manter flutuante à direita (padrão Word)
-                // NOTA: Se precisar detectar alinhamento específico, será necessário
-                // analisar o contexto do parágrafo no XML do documento
-                alignment = 'right';
-                imageStyle = `width: ${finalWidth}px; height: ${finalHeight}px; display: inline-block; float: right; margin: 0 0 10px 10px; max-width: 100%;`;
-                console.log(`\n📐 Imagem PEQUENA/MÉDIA (${finalWidth}px) - Alinhando à direita`);
-              }
+              // Centralizar todas as imagens independente do tamanho
+              imageStyle = `width: ${finalWidth}px; height: ${finalHeight}px; display: block; margin: 20px auto; max-width: 100%; clear: both;`;
+              console.log(`\n📐 Imagem (${finalWidth}px) - Centralizando`);
 
               // Adicionar classe e style
               attributes.class = 'content-image';
@@ -215,9 +199,9 @@ async function parseDocx(filePath) {
             displayWidth = Math.min(img.width, 150);
           }
 
-          // Imagens flutuam à direita com texto ao redor, com max-width para conter no espaço
-          imageStyle = `max-width: ${displayWidth}px; max-width: 100%; width: auto; height: auto; float: right; margin: 5px 0 10px 15px; clear: right;`;
-          console.log(`✓ Imagem ${index + 1} (original: ${img.width}x${img.height}px) - Float right com max-width ${displayWidth}px`);
+          // Centralizar imagens com display block e margin auto
+          imageStyle = `max-width: ${displayWidth}px; width: auto; height: auto; display: block; margin: 20px auto; clear: both;`;
+          console.log(`✓ Imagem ${index + 1} (original: ${img.width}x${img.height}px) - Centralizada com max-width ${displayWidth}px`);
 
           const newImgTag = `<img${img.attributes} style="${imageStyle}" class="content-image">`;
           processedHtml = processedHtml.replace(img.original, newImgTag);
